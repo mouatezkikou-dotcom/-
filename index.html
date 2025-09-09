@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>المدينة المفقودة — لعبة مغامرة</title>
+<style>
+  :root{
+    --bg:#050405;
+    --card:#0b0b0b;
+    --gold:#cfa72c;
+    --muted:rgba(255,255,255,0.65);
+    --red:#ff3333;
+    --glass:rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family: 'Cairo', system-ui, sans-serif;background:
+    radial-gradient(circle at 10% 10%, rgba(140,20,20,0.06), transparent 5%),
+    linear-gradient(180deg,#000 0%, #070707 60%); color:#efe9da; -webkit-font-smoothing:antialiased;}
+  .wrap{min-height:100%; display:flex; align-items:center; justify-content:center; padding:28px;}
+  .stage{width:1100px; max-width:96vw; position:relative;}
+  /* decorative blood */
+  .blood-splat{position:absolute; inset:0; pointer-events:none; opacity:0.9; mix-blend-mode:multiply;}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+        border:1px solid rgba(207,167,44,0.12); border-radius:14px; padding:22px; box-shadow:0 22px 60px rgba(0,0,0,0.75);}
+  .header{display:flex; justify-content:space-between; align-items:flex-start; gap:12px;}
+  .title{font-weight:900; color:var(--gold); font-size:22px; letter-spacing:0.6px;}
+  .meta{color:var(--muted); font-size:13px;}
+  .body{display:flex; gap:20px; margin-top:14px; align-items:flex-start;}
+  .desc{flex:1; line-height:1.8; color:#f7f3ea; font-size:15px; padding-left:14px; border-left:4px solid rgba(207,167,44,0.16);}
+  .choices{width:360px; display:flex; flex-direction:column; gap:12px;}
+  .choice{background:transparent; border:1px solid rgba(207,167,44,0.10); padding:12px 14px; border-radius:10px; cursor:pointer; text-align:right; font-weight:800; color:var(--red);}
+  .choice:hover{transform:translateY(-6px); box-shadow:0 18px 40px rgba(0,0,0,0.6);}
+  .choice.disabled{opacity:0.5; pointer-events:none;}
+  .footer{display:flex; justify-content:space-between; align-items:center; margin-top:14px;}
+  .btn{background:var(--gold); color:#070707; padding:8px 12px; border-radius:8px; cursor:pointer; border:none; font-weight:900;}
+  .ghost{background:transparent; border:1px solid rgba(255,255,255,0.06); padding:8px 12px; border-radius:8px; color:var(--muted); cursor:pointer;}
+  .side{margin-top:12px; color:var(--muted); font-size:13px;}
+  .ending-panel{display:none; margin-top:18px; padding:16px; border-radius:12px; background:linear-gradient(180deg, rgba(255,255,255,0.006), rgba(255,255,255,0.002)); border:1px solid rgba(255,255,255,0.03);}
+  .progress{height:8px; background:rgba(255,255,255,0.03); border-radius:999px; overflow:hidden; margin-top:8px;}
+  .progress > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--gold), #e6d28f);}
+  @media (max-width:920px){ .body{flex-direction:column} .choices{width:100%} }
+  .grain{position:absolute; inset:0; background-image:radial-gradient(rgba(255,255,255,0.0016) 1px, transparent 1px); background-size:4px 4px; mix-blend-mode:overlay; pointer-events:none;}
+  small.tip{color:var(--muted); display:block; margin-top:6px;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="stage">
+      <!-- decorative blood svg -->
+      <svg class="blood-splat" viewBox="0 0 1400 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" style="height:100%;width:100%;">
+        <defs><radialGradient id="g1" cx="30%" cy="20%"><stop offset="0%" stop-color="#7a0000" stop-opacity="0.95"/><stop offset="100%" stop-color="#2b0000" stop-opacity="0.0"/></radialGradient></defs>
+        <ellipse cx="1180" cy="70" rx="220" ry="70" fill="url(#g1)" />
+        <path d="M260 720c40-26 100-12 140 14s110 36 170 14 150-70 220-86 160 8 210 40 180 92 260 54" fill="#3a0000" opacity="0.18"/>
+        <g fill="#7a0000" opacity="0.22"><circle cx="80" cy="160" r="58"/><circle cx="190" cy="230" r="28"/><circle cx="1180" cy="40" r="36"/></g>
+      </svg>
+
+      <div class="card" id="card">
+        <div class="header">
+          <div>
+            <div class="title" id="sceneTitle">المدينة المفقودة</div>
+            <div class="meta" id="sceneMeta">مغامرة نصية — اختر بعناية</div>
+            <small class="tip">المصباح، الخريطة، وزجاجة الماء قد تؤثر على النتائج.</small>
+          </div>
+          <div style="text-align:left; min-width:220px;">
+            <div class="meta">مصمم: سامر — تجربة نصية</div>
+            <div class="progress" title="تقدم اللعبة"><i id="progressBar"></i></div>
+          </div>
+        </div>
+
+        <div class="body">
+          <div class="desc" id="desc">
+            مرحبًا بك في مغامرة "المدينة المفقودة". اضغط على أحد الخيارات على اليمين للبدء.
+          </div>
+
+          <div class="choices" id="choices"></div>
+        </div>
+
+        <div class="footer">
+          <div class="side" id="inventory">المعدات: مصباح يدوي 🔦 — خريطة 🗺️ — ماء 💧</div>
+          <div>
+            <button class="ghost" id="backBtn">عودة</button>
+            <button class="btn" id="autoBtn">اختر تلقائي</button>
+          </div>
+        </div>
+
+        <div class="ending-panel" id="endingPanel"></div>
+      </div>
+
+      <div class="grain"></div>
+    </div>
+  </div>
+
+<script>
+/* ======= بيانات اللعبة (مشاهد وقصص) ======= */
+/*
+  بسيط: المشهد يعرف عنوان، نص، خيارات[].
+  كل خيار: { text, next, effect? }
+  effects: changes to inventory flags or immediate endings
+*/
+const scenes = {
+  intro: {
+    title: 'المقدمة',
+    meta: 'أطراف الغابة — بداية الرحلة',
+    text: `أنت سامر، شاب مغامر يبحث عن أسرار مدينة أسطورية قيل إنها تحتوي على ثروة لا تقدر بثمن.
+بعد رحلة شاقة، تصل إلى أطراف غابة كثيفة يقال إن المدينة مدفونة في أعماقها. معك حقيبة فيها:
+مصباح يدوي 🔦 — خريطة قديمة 🗺️ — زجاجة ماء 💧
+أمامك طريقان: طريق ضيق عبر الغابة المظلمة، أو جسر حجري قديم فوق وادٍ عميق.`,
+    choices: [
+      { text: 'أسلك الغابة 🌲', next: 'forest_start' },
+      { text: 'أقطع الجسر 🪨', next: 'bridge_start' }
+    ]
+  },
+
+  /* ========== مسار الغابة ========== */
+  forest_start: {
+    title: 'المسار الأول: الغابة',
+    meta: 'غابة كثيفة — أصوات غريبة',
+    text: `الغابة مظلمة والأصوات غريبة. بعد مسافة قصيرة ترى: كوخًا قديمًا يتصاعد منه دخان، ومسارًا آخر يقود إلى نهر سريع.`,
+    choices: [
+      { text: 'أقترب من الكوخ 🏚️', next: 'cabin' },
+      { text: 'أذهب إلى النهر 🌊', next: 'river' }
+    ]
+  },
+
+  cabin: {
+    title: 'الكوخ الغامض',
+    meta: 'رجل مسن — تحذير',
+    text: `تطرق الباب ويفتحه رجل مسن. يقول لك: "أحذرك… المدينة ليست كما تعتقد، فيها لعنة قديمة." ثم يعطيك مفتاحًا ذهبيًا ويختفي فجأة.`,
+    choices: [
+      { text: 'أحتفظ بالمفتاح 🔑 وأتابع الطريق', next: 'gate_approach', effect: { key: 1 } },
+      { text: 'أفحص الكوخ بعناية (قد تكشف شيئًا)', next: 'inspect_cabin' }
+    ]
+  },
+
+  inspect_cabin: {
+    title: 'تفحص الكوخ',
+    meta: 'إشارات للّعنة',
+    text: `تفحص الأثاث وتجد مذكّرة تتحدث عن "قفل ذهبي على البوابة" وتحذيرات متكررة. لا شيء آخر، لكنك تشعر بثقل القرار.`,
+    choices: [
+      { text: 'تأخذ المذكرة وتتابع', next: 'gate_approach', effect: { note:1 } },
+      { text: 'تعود إلى الممر الرئيسي', next: 'forest_start' }
+    ]
+  },
+
+  river: {
+    title: 'النهر السريع',
+    meta: 'قارب مهجور — خيار مخاطرة',
+    text: `تصل إلى ضفة نهر يجري بسرعة. ترى قاربًا مهجورًا مربوطًا بجذع شجرة.`,
+    choices: [
+      { text: 'أركب القارب وأعبر', next: 'boat' },
+      { text: 'أحاول السباحة عبر النهر', next: 'swim' }
+    ]
+  },
+
+  boat: {
+    title: 'العبور بالقارب',
+    meta: 'كهف خلف الشلال',
+    text: `تركب القارب وتعبر النهر بهدوء. عند الجانب الآخر تكتشف كهفًا مخفيًا خلف شلال متلألئ.`,
+    choices: [
+      { text: 'أدخل الكهف', next: 'cave' },
+      { text: 'أعود لأخذ مسار آخر', next: 'forest_start' }
+    ]
+  },
+
+  swim: {
+    title: 'السباحة',
+    meta: 'خسارة معدات جزئية',
+    text: `تحاول السباحة، لكن المياه قوية جدًا. تجرفك وتفقد حقيبتك؛ تخرج حيًا على الضفة الأخرى لكن تفقد الماء والخريطة!`,
+    choices: [
+      { text: 'تتابع بدون معدات', next: 'cave', effect: { water:0, map:0 } },
+      { text: 'تعود للبحث عن قارب', next: 'river' }
+    ]
+  },
+
+  cave: {
+    title: 'كهف الشلال',
+    meta: 'دخول إلى المدينة',
+    text: `الكهف يؤدي إلى ممر مظلم ينتهي بفتحة تطل على أنقاض مدينة قديمة — وصلت! تواجهك الآن ثلاثة اتجاهات: معبد، ساحة بتمثال، ودهليز مظلم.`,
+    choices: [
+      { text: 'اتجه إلى المعبد 🏺', next: 'temple' },
+      { text: 'اذهب إلى الساحة 🗿', next: 'square' },
+      { text: 'ادخل الدهليز ⚫', next: 'corridor' }
+    ]
+  },
+
+  /* ========== مسار الجسر ========== */
+  bridge_start: {
+    title: 'المسار الثاني: الجسر',
+    meta: 'جسر حجري — ذئب أسود',
+    text: `الجسر مهترئ ويصدر صريرًا. نصف المسافة يظهر ذئب أسود ضخم يقف في طريقك.`,
+    choices: [
+      { text: 'أواجهه بالمصباح لتخويفه 🔦', next: 'wolf_flash' },
+      { text: 'أرمي له زجاجة الماء لتشتيته 💧', next: 'wolf_water' },
+      { text: 'أهرب وأعود إلى الغابة', next: 'forest_start' }
+    ]
+  },
+
+  wolf_flash: {
+    title: 'المواجهة بالمصباح',
+    meta: 'وهم أم حقيقة؟',
+    text: `تؤشر المصباح نحو الذئب؛ ينهار شكله فجأة كما لو كان وهماً، ويختفي بين ضباب الجسر. تكمل عبر الجسر بأمان وتصل إلى أطلال المدينة.`,
+    choices: [
+      { text: 'تتقدم نحو المدينة', next: 'arrival' }
+    ]
+  },
+
+  wolf_water: {
+    title: 'رمي الماء',
+    meta: 'ماء مُستهلك',
+    text: `ترمي الماء فتشتت انتباه الذئب ويختفي. فقدت الماء من معدّاتك (قد يكون مهمًا لاحقًا).`,
+    choices: [
+      { text: 'تتقدم نحو المدينة', next: 'arrival', effect: { water:0 } }
+    ]
+  },
+
+  arrival: {
+    title: 'الوصول للمدينة المفقودة',
+    meta: 'أنقاض المدينة',
+    text: `تصل إلى أنقاض مدينة قديمة. أمامك الآن: معبد بأعمدة مكسورة، ساحة بها تمثال غامض، ودهليز مظلم تحت الأرض.`,
+    choices: [
+      { text: 'أذهب للمعبد 🏺', next: 'temple' },
+      { text: 'أدخل الساحة وسط التمثال 🗿', next: 'square' },
+      { text: 'أتجه إلى الدهليز تحت الأرض ⚫', next: 'corridor' }
+    ]
+  },
+
+  gate_approach: {
+    title: 'بوابة حجرية',
+    meta: 'قفل ذهبي',
+    text: `تجد بوابة حجرية ضخمة عليها قفل ذهبي. ربما يناسبه المفتاح الذي حصلت عليه.`,
+    choices: [
+      { text: 'أستخدم المفتاح لفتح القفل 🔑', next: 'gate_open', effect: { requireKey: true } },
+      { text: 'أترك البوابة وأدخل المدينة من مكان آخر', next: 'arrival' }
+    ]
+  },
+
+  gate_open: {
+    title: 'فتح البوابة',
+    meta: 'نكهة اللعنة',
+    text: `تدخل البوابة وتجد حجرة قديمة وفيها صندوق. ولكن أثناء فتحك تتسرب رائحة قديمة — شعور بعقاب محتمل.`,
+    choices: [
+      { text: 'أفتح الصندوق بحذر', next: 'box_open' },
+      { text: 'أغلق البوابة وابتعد', next: 'arrival' }
+    ]
+  },
+
+  /* ========== المعبد ========== */
+  temple: {
+    title: 'المعبد القديم',
+    meta: 'نقوش تحذيرية',
+    text: `داخل المعبد نقوش تقول: "الثروة لمن يختار الحكمة، واللعنة لمن يختار الجشع." أمامك صندوقان: صندوق ذهبي فاخر، وصندوق خشبي بسيط.`,
+    choices: [
+      { text: 'أفتح الصندوق الذهبي الفاخر', next: 'gold_box' },
+      { text: 'أفتح الصندوق الخشبي البسيط', next: 'wood_box' },
+      { text: 'أعود للخارطة وأعيد التفكير', next: 'arrival' }
+    ]
+  },
+
+  gold_box: {
+    title: 'الصندوق الذهبي',
+    meta: 'وحش حجري',
+    text: `حين تفتح الصندوق الذهبي ينبعث صوت هدير، ويظهر وحش حجري يحرس الكنز ويهاجمك فجأة.`,
+    choices: [
+      { text: 'تحاول الهروب لكن الوحش يقضي عليك', next: 'ending_bad' }
+    ]
+  },
+
+  wood_box: {
+    title: 'الصندوق الخشبي',
+    meta: 'خريطة جديدة',
+    text: `تفتح الصندوق الخشبي البسيط وتجد خريطةًا جديدة تقودك إلى مخرج آمن ومخبأ لكنز حقيقي. إنها نهاية جيدة — لكن اللعبة قد تفتح فروعًا أخرى.`,
+    choices: [
+      { text: 'تتبع الخريطة للخروج والكنز الحقيقي', next: 'ending_good' }
+    ]
+  },
+
+  /* ========== الساحة والتمثال ========== */
+  square: {
+    title: 'الساحة — التمثال الغامض',
+    meta: 'لغز يتطلب إجابة',
+    text: `التمثال يطلب منك لغزًا بصوت صدى: "أنا بداية الحياة ونهاية الموت، من أكون؟"`,
+    choices: [
+      { text: 'أجيب: الحرف ألف "ا"', next: 'statue_correct' },
+      { text: 'أجيب إجابة خاطئة', next: 'statue_wrong' }
+    ]
+  },
+
+  statue_correct: {
+    title: 'الإجابة الصحيحة',
+    meta: 'درج سري',
+    text: `الإجابة صحيحة. ينشق التمثال ويظهر درج سري يقود إلى كنز مخفي.`,
+    choices: [
+      { text: 'أنزل الدرج وأأخذ ما أجد', next: 'ending_best' }
+    ]
+  },
+
+  statue_wrong: {
+    title: 'الإجابة الخاطئة',
+    meta: 'مأزق',
+    text: `الإجابة خاطئة. الأرض تهتز والمكان يُغلق عليك إلى الأبد. النهاية السيئة.`,
+    choices: [
+      { text: 'النهاية', next: 'ending_bad' }
+    ]
+  },
+
+  /* ========== الدهليز ========== */
+  corridor: {
+    title: 'الدهليز تحت الأرض',
+    meta: 'مظلم جدًا',
+    text: `الدهليز مظلم جدًا. إذا كان معك المصباح يمكنك الإضاءة والوصول إلى غرفة مليئة بالذهب، لكن هناك نقش يقول: "خذ القليل تنجو، خذ الكثير تهلك."`,
+    choices: [
+      { text: 'أستخدم المصباح وأدخل الغرفة', next: 'treasure_room', effect: { needLight: true } },
+      { text: 'أقف وأتفكر ثم أعود', next: 'arrival' }
+    ]
+  },
+
+  treasure_room: {
+    title: 'غرفة الكنز',
+    meta: 'خيار مصيري',
+    text: `ترى أكوامًا من الذهب. القرار الآن: تأخذ قليلًا أو تجمع الكثير؟`,
+    choices: [
+      { text: 'آخذ قليلًا وأخرج', next: 'ending_medium' },
+      { text: 'أجمع الكثير', next: 'ending_trapped' }
+    ]
+  },
+
+  /* ========== بوكس البوابة / صندوق مفاجئ ========== */
+  box_open: {
+    title: 'الصندوق داخل البوابة',
+    meta: 'مكافأة أم فخ',
+    text: `تفتح الصندوق: بداخله قطعة صغيرة لامعة — وعند لمسها تشعر بازدياد قوة… لكن هناك همسٌ يقول: "لا تطلب أكثر."`,
+    choices: [
+      { text: 'أحتفظ بالقطعة لاستخدامها', next: 'arrival', effect: { relic: 1 } },
+      { text: 'أرمي القطعة بعيدًا خوفًا', next: 'arrival', effect: { relic: 0 } }
+    ]
+  },
+
+  /* ========== بعض مشاهد تكميلية قصيرة ========== */
+  inspect_cabin_extra: {
+    title: 'إشارات إضافية',
+    meta: '',
+    text: `تجد رسمًا لطفل اسمه عدنان وعبارة: "لا توقظ الطفل" — تزداد قناعة أن للمكان تاريخًا مظلمًا.`,
+    choices: [
+      { text: 'أدون الملاحظة وأتابع', next: 'forest_start', effect: { note: 1 } }
+    ]
+  },
+
+  /* ========== النهايات ========== */
+  ending_best: {
+    title: 'النهاية الجيدة جدًا',
+    meta: 'الكنز الحقيقي والخروج سالمًا',
+    text: `أنزلت إلى درج التمثال، وجدت غرفة مخفية فيها الكنز الحقيقي — ليس ذهبًا بقدر ما هو معرفة وخرائط تؤدي إلى ثروات حقيقية. خرجت سالمًا وغنيًا حكمةً. تهانينا!`
+  },
+  ending_good: {
+    title: 'نهاية جيدة',
+    meta: 'خريطة للخروج والكنز الحقيقي',
+    text: `اتبعت الخريطة من الصندوق الخشبي وخرجت عبر ممر سري إلى الأمان. لديك كنز معقول وتخبر القصة للجيل القادم.`
+  },
+  ending_medium: {
+    title: 'نهاية متوسطة',
+    meta: 'قليل من الذهب — نجوت',
+    text: `أخذت قليلًا من الذهب وغادرت. نجوت بحياتك لكنك خسرت فرصة أكبر. ليست نهاية سيئة، لكنها ليست الأفضل.`
+  },
+  ending_bad: {
+    title: 'نهاية سيئة',
+    meta: 'اللعنة أو الحبس',
+    text: `تعثرت داخل المدينة: أو حُبِست داخل غرفة مظلمة أو أسقطت في فخ لعنة — لم تخرج سالماً.`
+  },
+  ending_trapped: {
+    title: 'نهاية محبوسة',
+    meta: 'دفن تحت الطمع',
+    text: `جمعت كل ما استطعت من الذهب، لكن الدهليز انغلق عن آخره. دفنت بين أكوام الذهب — طمعك سبب هلاكك.`
+  }
+};
+
+/* ======= حالة اللعبة ======= */
+const state = {
+  current: 'intro',
+  history: [],
+  progress: 0,
+  // معدات: true/false for map, water, lamp
+  inventory: { map: 1, water: 1, lamp: 1, key: 0, note: 0, relic: 0 }
+};
+
+/* ======= عناصر DOM ======= */
+const sceneTitle = document.getElementById('sceneTitle');
+const sceneMeta = document.getElementById('sceneMeta');
+const desc = document.getElementById('desc');
+const choicesEl = document.getElementById('choices');
+const progressBar = document.getElementById('progressBar');
+const inventoryEl = document.getElementById('inventory');
+const endingPanel = document.getElementById('endingPanel');
+const backBtn = document.getElementById('backBtn');
+const autoBtn = document.getElementById('autoBtn');
+
+/* ======= وظائف التأثيرات ======= */
+function applyEffect(effect = {}) {
+  if (!effect) return;
+  // key, note, water, map, relic flags or set
+  for (const k in effect) {
+    if (k === 'water' || k === 'map' || k === 'key' || k === 'note' || k === 'relic') {
+      // explicit set (0/1)
+      state.inventory[k] = effect[k];
+    } else if (typeof effect[k] === 'number' && state.inventory[k] !== undefined) {
+      state.inventory[k] += effect[k];
+    } else if (k === 'requireKey') {
+      // handled elsewhere during navigation
+    }
+  }
+}
+
+/* helper to update inventory display */
+function renderInventory() {
+  const parts = [];
+  if (state.inventory.lamp) parts.push('مصباح يدوي 🔦');
+  if (state.inventory.map) parts.push('خريطة 🗺️');
+  if (state.inventory.water) parts.push('ماء 💧');
+  if (state.inventory.key) parts.push('مفتاح 🔑');
+  if (state.inventory.relic) parts.push('أثر ✨');
+  inventoryEl.textContent = 'المعدات: ' + (parts.length ? parts.join(' — ') : 'لا معدات');
+}
+
+/* navigate to scene with checking for special requirements */
+function goTo(sceneId, effect) {
+  // some scenes require key or light; handle simple gating
+  const scene = scenes[sceneId];
+  if (!scene) return console.warn('مشهد غير موجود:', sceneId);
+
+  // special: gate_open requires key flag if effect.requireKey true
+  if (sceneId === 'gate_open' && !state.inventory.key) {
+    // can't open, show message and redirect
+    alert('لا تمتلك مفتاحًا لفتح القفل.');
+    return render(); // remain
+  }
+
+  // corridor needs light in some flows; but we allow with consequences (handled in scene logic)
+  state.history.push(state.current);
+  applyEffect(effect);
+  state.current = sceneId;
+  state.progress = Math.min(100, state.progress + 8 + Math.floor(Math.random()*6));
+  render();
+}
+
+/* render current scene */
+function render() {
+  const s = scenes[state.current];
+  sceneTitle.textContent = s.title || '';
+  sceneMeta.textContent = s.meta || '';
+  desc.textContent = s.text || '';
+  choicesEl.innerHTML = '';
+  endingPanel.style.display = 'none';
+
+  // update inventory UI
+  renderInventory();
+  progressBar.style.width = state.progress + '%';
+
+  if (s.choices && s.choices.length) {
+    s.choices.forEach(ch => {
+      const btn = document.createElement('button');
+      btn.className = 'choice';
+      btn.textContent = ch.text;
+      // disable or tag choices depending on inventory or special flags
+      // e.g., corridor -> need lamp to get treasure_room safely: we'll allow but notify
+      btn.addEventListener('click', () => {
+        // handle some special preconditions
+        if (ch.next === 'treasure_room' && !state.inventory.lamp) {
+          // entering dark room without lamp: you can still enter but it's risky
+          if (!confirm('الدهليز مظلم — بدون مصباح قد تخاطر. تود المتابعة؟')) return;
+        }
+        // gate_open may require key; if key not present but effect is requireKey, block
+        if (ch.next === 'gate_open' && !state.inventory.key) {
+          alert('لا تمتلك مفتاحًا لفتح هذا القفل. ربما عليك البحث عنه أولاً.');
+          return;
+        }
+        // if swim was chosen and effect removed map/water, apply via goTo
+        if (ch.effect) applyEffect(ch.effect);
+        // go to next
+        goTo(ch.next, ch.effect);
+      });
+      choicesEl.appendChild(btn);
+    });
+  } else {
+    // ending scene: show panel with text and restart/view path
+    endingPanel.style.display = 'block';
+    endingPanel.innerHTML = `<strong style="color:var(--gold); font-weight:900">${s.title}</strong>
+      <div style="margin-top:8px; color:#efe9da; line-height:1.7">${s.text || ''}</div>
+      <div style="margin-top:12px; display:flex; gap:10px; justify-content:flex-end">
+        <button class="btn" id="restartBtn">إبدأ من جديد</button>
+        <button class="ghost" id="viewPathBtn">عرض المسار</button>
+      </div>`;
+    document.getElementById('restartBtn').addEventListener('click', resetGame);
+    document.getElementById('viewPathBtn').addEventListener('click', () => {
+      alert('مسارك:\n' + state.history.join(' -> '));
+    });
+  }
+}
+
+/* go back */
+backBtn.addEventListener('click', () => {
+  if (!state.history.length) return;
+  const prev = state.history.pop();
+  state.current = prev;
+  state.progress = Math.max(0, state.progress - 8);
+  render();
+});
+
+/* auto: pick first option if exists */
+autoBtn.addEventListener('click', () => {
+  const s = scenes[state.current];
+  if (s.choices && s.choices.length) {
+    const first = s.choices[0];
+    // apply any effect of the choice
+    if (first.effect) applyEffect(first.effect);
+    goTo(first.next, first.effect);
+  }
+});
+
+/* reset game */
+function resetGame() {
+  state.current = 'intro';
+  state.history = [];
+  state.progress = 0;
+  state.inventory = { map:1, water:1, lamp:1, key:0, note:0, relic:0 };
+  endingPanel.style.display = 'none';
+  render();
+}
+
+/* initialize some special effects for certain choices */
+function setupSpecials() {
+  // when reaching cabin with effect key: set key in inventory
+  // but we used effect in choices already, so apply when used
+}
+
+/* initial render */
+resetGame();
+
+/* Optional: keyboard navigation (1,2,3 select choices) */
+document.addEventListener('keydown', (e) => {
+  if (['1','2','3','4'].includes(e.key)) {
+    const idx = parseInt(e.key,10)-1;
+    const btn = choicesEl.children[idx];
+    if (btn) btn.click();
+  }
+});
+</script>
+</body>
+</html>
